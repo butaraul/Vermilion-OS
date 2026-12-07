@@ -1,0 +1,12 @@
+#!/bin/sh
+# apk commit hook: keep the system identifying itself as Vermilion OS
+[ "${1:-}" = post-commit ] || exit 0
+R=${2:-}
+rm -f "$R/etc/os-release"
+cat > "$R/etc/os-release" <<REL
+NAME="Vermilion OS"
+ID=vermilion
+VERSION_ID=1.0
+PRETTY_NAME="Vermilion OS 1.0"
+HOME_URL="https://github.com/butaraul/Triumph-OS"
+REL

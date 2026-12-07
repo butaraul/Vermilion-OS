@@ -1,0 +1,5 @@
+#!/bin/sh
+# verminstall <app>... : install software
+[ $# -gt 0 ] || { echo "usage: verminstall <app>..."; exit 1; }
+[ "$(id -u)" = 0 ] || exec doas "$0" "$@"
+exec apk add --update-cache "$@"

@@ -1,0 +1,13 @@
+#!/bin/sh
+# connect cable and saved Wi-Fi at boot, without delaying startup
+grep -qw vermilion.wifisim /proc/cmdline && sim=1 || sim=
+for i in /sys/class/net/*; do
+    [ -e "$i/device" ] || continue
+    n=${i##*/}
+    if [ -e "$i/phy80211" ]; then
+        [ -z "$sim" ] && [ -f /etc/wpa_supplicant/wpa_supplicant.conf ] || continue
+        wpa_supplicant -B -i "$n" -c /etc/wpa_supplicant/wpa_supplicant.conf
+    fi
+    ip link set "$n" up
+    udhcpc -i "$n" -b -p "/run/udhcpc.$n.pid"
+done

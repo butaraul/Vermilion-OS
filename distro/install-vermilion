@@ -1,0 +1,77 @@
+#!/bin/sh
+# Installs the running system to a disk (UEFI). ERASES the whole target disk.
+set -eu
+[ "$(id -u)" = 0 ] || exec doas "$0" "$@"
+[ -d /sys/firmware/efi ] || { echo "Boot in UEFI mode to install."; exit 1; }
+
+echo "Disks:"
+for d in /sys/block/sd* /sys/block/nvme* /sys/block/vd*; do
+    [ -e "$d" ] || continue
+    printf '  /dev/%s  %s GB  %s\n' "${d##*/}" $(( $(cat "$d/size") / 2097152 )) "$(cat "$d/device/model" 2>/dev/null || true)"
+done
+printf 'Target disk (e.g. /dev/sda): '; read -r DISK
+[ -b "$DISK" ] && [ -e "/sys/block/${DISK#/dev/}" ] || { echo "not a whole disk"; exit 1; }
+grep -q "^$DISK" /proc/mounts && { echo "$DISK is in use"; exit 1; }
+echo "EVERYTHING on $DISK will be erased, including Windows or any other OS."
+printf 'Type the disk path again to confirm: '; read -r AGAIN
+[ "$AGAIN" = "$DISK" ] || { echo "cancelled"; exit 1; }
+printf 'New user name: '; read -r NAME
+echo "$NAME" | grep -Eq '^[a-z_][a-z0-9_-]*$' || { echo "use lowercase letters and digits"; exit 1; }
+
+printf 'label: gpt\n,512M,U\n,,L\n' | sfdisk --wipe always "$DISK"
+case $DISK in *[0-9]) P=${DISK}p ;; *) P=$DISK ;; esac
+udevadm settle
+mkfs.vfat -F32 "${P}1"
+mkfs.ext4 -F -L vermilion "${P}2"
+T=/mnt/target
+for m in ext4 vfat nls_cp437 nls_iso8859-1 nls_utf8; do modprobe $m 2>/dev/null || true; done
+mkdir -p $T && mount -t ext4 "${P}2" $T
+mkdir -p $T/boot/efi && mount -t vfat "${P}1" $T/boot/efi
+
+echo "Copying system..."
+for x in /*; do
+    case $x in
+        /proc|/sys|/dev|/run|/tmp|/mnt|/init) mkdir -p "$T$x" ;;
+        *) cp -a "$x" $T/ ;;
+    esac
+done
+chmod 1777 $T/tmp
+for x in proc sys dev; do mount --rbind /$x $T/$x; done
+cp /etc/resolv.conf $T/etc/ 2>/dev/null || true
+
+# the installed system needs its own kernel and initramfs
+cp $T/usr/share/vermilion/vmlinuz-lts $T/boot/vmlinuz-lts
+chroot $T mkinitfs "$(ls $T/lib/modules | head -n1)"
+
+uuid() { blkid "$1" | sed -n 's/.* UUID="\([^"]*\)".*/\1/p'; }  # busybox blkid has no -o value
+ROOT_ID=$(uuid "${P}2")
+ESP_ID=$(uuid "${P}1")
+[ -n "$ROOT_ID" ] && [ -n "$ESP_ID" ] || { echo "could not read disk IDs"; exit 1; }
+printf 'UUID=%s / ext4 rw,relatime 0 1\nUUID=%s /boot/efi vfat umask=0077 0 2\n' "$ROOT_ID" "$ESP_ID" > $T/etc/fstab
+mkdir -p $T/boot/grub
+cat > $T/boot/grub/grub.cfg <<CFG
+set timeout=3
+insmod all_video
+set gfxpayload=keep
+menuentry "Vermilion OS" {
+  search --no-floppy --fs-uuid --set=root $ROOT_ID
+  linux /boot/vmlinuz-lts root=UUID=$ROOT_ID rootfstype=ext4 modules=ext4 quiet
+  initrd /boot/intel-ucode.img /boot/initramfs-lts
+}
+CFG
+chroot $T grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram
+
+# real logins on the installed system
+sed -i 's|^tty1::.*|tty1::respawn:/sbin/getty 38400 tty1|; /^ttyS0::/d' $T/etc/inittab
+# drop the live account and its automatic login
+chroot $T deluser --remove-home live
+rm -f $T/etc/doas.d/live.conf $T/etc/lightdm/lightdm.conf.d/50-live.conf
+chroot $T adduser -s /bin/bash "$NAME"
+for g in wheel netdev audio video input; do chroot $T addgroup "$NAME" $g 2>/dev/null || true; done
+mkdir -p $T/etc/doas.d && printf 'permit persist :wheel\npermit nopass :wheel cmd /sbin/poweroff\npermit nopass :wheel cmd /sbin/reboot\n' > $T/etc/doas.d/wheel.conf
+echo "Set the root password:"
+chroot $T passwd root
+for s in root fsck localmount; do chroot $T rc-update add $s boot; done
+sync
+umount -R $T
+echo "Done. Remove the USB stick and reboot."

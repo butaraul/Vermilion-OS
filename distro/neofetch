@@ -1,0 +1,2 @@
+#!/bin/sh
+exec fastfetch -c /usr/share/vermilion/fastfetch.jsonc "$@"

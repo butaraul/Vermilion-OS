@@ -1,0 +1,8 @@
+{
+  "logo": { "type": "file", "source": "/usr/share/vermilion/gecko.txt",
+            "color": { "1": "green", "2": "light_yellow" }, "padding": { "right": 3 } },
+  "display": { "color": { "keys": "green", "title": "light_green" } },
+  "modules": ["title", "separator", "os", "host", "kernel", "uptime", "packages", "shell",
+              "display", "de", "wm", "terminal", "cpu", "gpu", "memory", "disk",
+              "localip", "battery", "break", "colors"]
+}

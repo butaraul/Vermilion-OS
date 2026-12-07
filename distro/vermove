@@ -1,0 +1,5 @@
+#!/bin/sh
+# vermove <app>... : remove software
+[ $# -gt 0 ] || { echo "usage: vermove <app>..."; exit 1; }
+[ "$(id -u)" = 0 ] || exec doas "$0" "$@"
+exec apk del "$@"

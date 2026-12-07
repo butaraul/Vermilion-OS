@@ -1,0 +1,59 @@
+# base system
+alpine-base
+linux-lts
+mkinitfs
+openrc
+eudev
+udev-init-scripts-openrc
+bash
+fastfetch
+nano
+less
+doas
+curl
+htop
+ca-certificates
+pciutils
+usbutils
+alsa-utils
+acpid
+# networking (dnsmasq: VM Wi-Fi simulation)
+dnsmasq
+wpa_supplicant
+wpa_supplicant-openrc
+iproute2
+iw
+wireless-regdb
+# ThinkPad E450: Intel or Realtek Wi-Fi, Realtek ethernet, Intel / AMD graphics
+linux-firmware-intel
+linux-firmware-rtlwifi
+linux-firmware-rtl_nic
+linux-firmware-rtl_bt
+linux-firmware-i915
+linux-firmware-radeon
+linux-firmware-amdgpu
+intel-ucode
+# XFCE desktop
+xorg-server
+xrandr
+xf86-input-libinput
+mesa-dri-gallium
+xfce4
+xfce4-terminal
+thunar-volman
+mousepad
+firefox-esr
+lightdm
+lightdm-gtk-greeter
+dbus
+dbus-x11
+elogind
+polkit-elogind
+adwaita-icon-theme
+font-dejavu
+# installer
+sfdisk
+e2fsprogs
+dosfstools
+grub
+grub-efi

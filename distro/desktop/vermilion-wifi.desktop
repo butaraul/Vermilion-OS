@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Wi-Fi Setup
+Exec=xfce4-terminal --hold -x /usr/local/bin/wifi
+Icon=utilities-terminal
+Categories=Network;
